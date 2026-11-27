@@ -1,0 +1,35 @@
+# systemd unit for running playlog all the time on a Linux server.
+#
+# 1. Replace YOUR_USER below (3 places) with the user that ran "playlog login".
+# 2. sudo cp playlog.service /etc/systemd/system/
+# 3. sudo systemctl daemon-reload && sudo systemctl enable --now playlog
+# 4. Check: systemctl status playlog   /   journalctl -u playlog -f
+
+[Unit]
+Description=playlog - log Spotify plays to SQLite
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=YOUR_USER
+ExecStart=/usr/local/bin/playlog run --interval 15m
+Restart=always
+RestartSec=60
+
+# Hardening: playlog only needs outgoing HTTPS and its own data directory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/YOUR_USER/.local/share/playlog
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
