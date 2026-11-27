@@ -127,6 +127,25 @@ func TestOpenPathWithSpecialCharacters(t *testing.T) {
 	}
 }
 
+func TestNewDatabaseIsPrivate(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.SavePlays(context.Background(), []Play{samplePlay(time.Now(), "a")}, time.Now())
+	s.Close()
+	for _, p := range []string{path, path + "-wal", path + "-shm"} {
+		st, err := os.Stat(p)
+		if err != nil {
+			continue // -wal/-shm may be removed on close
+		}
+		if perm := st.Mode().Perm(); perm != 0o600 {
+			t.Errorf("%s mode %o, want 600", filepath.Base(p), perm)
+		}
+	}
+}
+
 func TestRecordRun(t *testing.T) {
 	s := openTemp(t)
 	now := time.Now()
