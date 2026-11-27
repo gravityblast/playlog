@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/gravityblast/playlog/internal/spotify"
 )
 
 const usage = `playlog keeps a local SQLite log of everything you play on Spotify.
@@ -32,6 +34,15 @@ type env struct {
 	stderr  io.Writer
 	getenv  func(string) string
 	version string
+	// newClient builds the Spotify client; tests point it at a fake server.
+	newClient func() *spotify.Client
+}
+
+func (e *env) spotifyClient() *spotify.Client {
+	if e.newClient != nil {
+		return e.newClient()
+	}
+	return spotify.New()
 }
 
 // Run parses args and runs the matching command.
