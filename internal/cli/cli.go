@@ -22,6 +22,9 @@ Commands:
   sync      fetch new plays once and exit (for cron)
   run       keep running and sync every few minutes (for systemd)
   status    show what has been logged so far
+  ignore    leave an artist, track, album or playlist out of my_plays
+  ignored   list what is ignored
+  unignore  stop ignoring something
   schema    print the database schema
   version   print the version
 

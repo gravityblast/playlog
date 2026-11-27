@@ -1,4 +1,4 @@
--- playlog database schema (version 1).
+-- playlog database schema (version 2).
 -- All timestamps are UTC, ISO-8601 with milliseconds: 2026-11-27T15:32:10.123Z
 
 -- One row per artist seen in any play.
@@ -93,3 +93,29 @@ SELECT
 FROM plays p
 JOIN tracks t  ON t.track_id = p.track_id
 JOIN albums al ON al.album_id = t.album_id;
+
+-- Things to leave out of "my" listening, e.g. music other people play on this account.
+-- Plays are never deleted: the my_plays view below just hides matching ones.
+CREATE TABLE IF NOT EXISTS ignored (
+  kind     TEXT NOT NULL CHECK (kind IN ('artist', 'track', 'album', 'playlist')),
+  id       TEXT NOT NULL,  -- bare Spotify ID of the artist/track/album/playlist (no spotify:... prefix)
+  name     TEXT,           -- for humans; may be NULL for playlists
+  added_at TEXT NOT NULL,
+  PRIMARY KEY (kind, id)
+);
+
+-- plays_full without ignored plays. Use this for questions about the user's own listening.
+-- A play is hidden if its track or album is ignored, if any credited track or album artist
+-- is ignored, or if it was played from an ignored playlist.
+CREATE VIEW IF NOT EXISTS my_plays AS
+SELECT f.*
+FROM plays_full f
+WHERE NOT EXISTS (
+  SELECT 1 FROM ignored i
+  WHERE (i.kind = 'track' AND i.id = f.track_id)
+     OR (i.kind = 'album' AND i.id = f.album_id)
+     OR (i.kind = 'playlist' AND f.context_uri = 'spotify:playlist:' || i.id)
+     OR (i.kind = 'artist' AND (
+           i.id IN (SELECT artist_id FROM track_artists WHERE track_id = f.track_id)
+        OR i.id IN (SELECT artist_id FROM album_artists WHERE album_id = f.album_id)))
+);

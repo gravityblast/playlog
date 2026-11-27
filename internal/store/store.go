@@ -19,7 +19,7 @@ import (
 //go:embed schema.sql
 var Schema string
 
-const schemaVersion = 1
+const schemaVersion = 2
 
 // TimeFormat is how every timestamp is stored: UTC with milliseconds, so text
 // order is time order.

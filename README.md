@@ -10,6 +10,8 @@ run all the time on a small server.
 - **Private:** your data stays in a file on your machine. playlog only talks to Spotify.
 - **No open ports:** login works by pasting a URL back into the terminal.
 - **Read-only:** playlog asks Spotify only for permission to read what you played.
+- **Skip other people's music:** ignore artists or playlists that family members play on your
+  account, without deleting anything.
 - **Ready for questions:** the [data reference](#the-data) below explains every table, so you
   (or an LLM) can query it directly.
 
@@ -123,10 +125,33 @@ Recent plays:
 | `playlog sync` | Fetch new plays once and exit (`--quiet`) |
 | `playlog run` | Sync now and every `--interval` (default `15m`) until stopped |
 | `playlog status` | Login state, totals, last sync, recent plays |
+| `playlog ignore <kind> <what>` | Leave an artist, track, album or playlist out of `my_plays` (`--name`) |
+| `playlog ignored` | List ignore rules and how many plays each hides |
+| `playlog unignore <kind> <what>` | Remove an ignore rule |
 | `playlog schema` | Print the database schema with comments |
 | `playlog version` | Print the version |
 
 Run `playlog` with no arguments to see the commands and where your files are.
+
+### Leaving out other people's listening
+
+If family or friends play music on your account, ignore it instead of deleting it:
+
+```sh
+playlog ignore artist "Peppa Pig"
+playlog ignore album "Frozen (Original Motion Picture Soundtrack)"
+playlog ignore playlist https://open.spotify.com/playlist/37i9dQZF1DX... --name "Kids car"
+playlog ignored
+playlog unignore artist "Peppa Pig"
+```
+
+Artists, tracks and albums can be given by name, if they're already in your log, or by Spotify link,
+URI or ID. Playlists need a link (Share → Copy link to playlist). An ignored artist hides every play
+where they're credited, including features.
+
+Ignored plays stay in the database; they're only left out of the [`my_plays`](#tables) view. Use
+`my_plays` for questions about your own listening. Songs played from search, radio or autoplay
+have no playlist, so a playlist rule can't catch them; ignore the artist instead.
 
 ### Where files are kept
 
@@ -147,7 +172,9 @@ and ask questions like *"what were my top 10 albums in December?"*.
 ### Overview
 
 - **One row in `plays` = one time you played a track.** Playing a song three times gives three rows.
-- **Start with the `plays_full` view.** It joins everything into one flat row per play.
+- **Start with the `my_plays` view** for questions about the user's own listening. It's one flat
+  row per play, without music the user chose to ignore (for example, songs family members play on
+  the account). `plays_full` has the same columns and includes everything.
 - **Timestamps are UTC text**, ISO-8601 with milliseconds: `2026-11-27T15:32:10.123Z`. Text order
   is time order, so `played_at >= '2026-12-01'` works. For local time, convert first, e.g.
   `datetime(played_at, '+1 hours')` for CET (`+2 hours` in summer), or `datetime(played_at, 'localtime')`
@@ -157,7 +184,10 @@ and ask questions like *"what were my top 10 albums in December?"*.
 
 ### Tables
 
-**`plays_full`** (view): one row per play, everything included.
+**`my_plays`** (view): one row per play, leaving out anything in the `ignored` table. **Use this by
+default.**
+
+**`plays_full`** (view): same columns as `my_plays`, but includes every play.
 
 | Column | Meaning | Example |
 |---|---|---|
@@ -191,6 +221,19 @@ releases), `is_local` (`1` for local files), `spotify_url`.
 **`track_artists`** / **`album_artists`**: link tables with `position` (0 = main artist). Use them
 to count by artist correctly when a track has several artists.
 
+**`ignored`**: what to leave out of `my_plays`. Columns: `kind` (`artist`, `track`, `album` or
+`playlist`), `id` (the bare Spotify ID, e.g. `37i9dQZF1DXcBWIGoYBM5M`, without the `spotify:...`
+prefix), `name` (a label, may be NULL), `added_at`. A play is left out if its track or album is
+listed, if any of its track or album artists is listed, or if it was played from a listed playlist
+(`context_uri = 'spotify:playlist:' || id`). When the user says "ignore X", either run
+`playlog ignore <kind> <name-or-link>` or insert a row:
+
+```sql
+INSERT INTO ignored (kind, id, name, added_at)
+SELECT 'artist', artist_id, name, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+FROM artists WHERE name = 'Peppa Pig' COLLATE NOCASE;
+```
+
 **`sync_runs`**: one row per sync: `started_at`, `finished_at`, `fetched` (max 50), `new_plays`,
 `possible_gap` (`1` = some plays may be missing before this sync), `error` (NULL if it worked).
 
@@ -205,7 +248,7 @@ Top albums of a month:
 
 ```sql
 SELECT album, album_artists, count(*) AS plays
-FROM plays_full
+FROM my_plays
 WHERE played_at >= '2026-12-01' AND played_at < '2027-01-01'
 GROUP BY album_id
 ORDER BY plays DESC
@@ -216,7 +259,7 @@ Top artists this year, counting every credited artist:
 
 ```sql
 SELECT ar.name, count(*) AS plays
-FROM plays p
+FROM my_plays p
 JOIN track_artists ta ON ta.track_id = p.track_id
 JOIN artists ar ON ar.artist_id = ta.artist_id
 WHERE p.played_at >= '2026-01-01'
@@ -229,7 +272,7 @@ Estimated listening hours per month (assumes full plays; see [Limits](#limits)):
 
 ```sql
 SELECT substr(played_at, 1, 7) AS month, round(sum(duration_ms) / 3600000.0, 1) AS hours
-FROM plays_full
+FROM my_plays
 GROUP BY month
 ORDER BY month;
 ```
@@ -238,7 +281,7 @@ Plays per day, in local time (CET):
 
 ```sql
 SELECT date(played_at, '+1 hours') AS day, count(*) AS plays
-FROM plays
+FROM my_plays
 GROUP BY day
 ORDER BY day DESC
 LIMIT 30;
@@ -248,7 +291,7 @@ Every play of one song:
 
 ```sql
 SELECT played_at, context_type
-FROM plays_full
+FROM my_plays
 WHERE track LIKE '%Aozora%'
 ORDER BY played_at;
 ```
@@ -257,7 +300,7 @@ First time you played each album:
 
 ```sql
 SELECT album, album_artists, min(played_at) AS first_played
-FROM plays_full
+FROM my_plays
 GROUP BY album_id
 ORDER BY first_played DESC;
 ```

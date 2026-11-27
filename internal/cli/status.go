@@ -70,6 +70,11 @@ func (e *env) status(args []string) error {
 		return err
 	}
 	fmt.Fprintf(out, "\nPlays:          %d (%d tracks, %d albums, %d artists)\n", plays, tracks, albums, artists)
+	var rules, mine int
+	db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM ignored), (SELECT count(*) FROM my_plays)`).Scan(&rules, &mine)
+	if rules > 0 {
+		fmt.Fprintf(out, "Ignored:        %d plays hidden by %d rules (see playlog ignored); my_plays has %d\n", plays-mine, rules, mine)
+	}
 	if first.Valid {
 		fmt.Fprintf(out, "First play:     %s\nLatest play:    %s\n", localTime(first.String), localTime(last.String))
 	}
