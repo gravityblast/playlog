@@ -1,0 +1,7 @@
+/playlog
+/dist/
+*.db
+*.db-wal
+*.db-shm
+token.json
+.env
