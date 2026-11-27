@@ -2,12 +2,13 @@
 package cli
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
+	"github.com/gravityblast/playlog/internal/config"
 	"github.com/gravityblast/playlog/internal/spotify"
 )
 
@@ -53,8 +54,7 @@ func Run(args []string, version string) error {
 
 func (e *env) run(args []string) error {
 	if len(args) == 0 {
-		fmt.Fprint(e.stderr, usage)
-		return errors.New("no command given")
+		return e.help()
 	}
 	cmd, rest := args[0], args[1:]
 	switch cmd {
@@ -62,8 +62,7 @@ func (e *env) run(args []string) error {
 		fmt.Fprintln(e.stdout, "playlog", e.version)
 		return nil
 	case "help", "-h", "--help":
-		fmt.Fprint(e.stdout, usage)
-		return nil
+		return e.help()
 	}
 	f, ok := commands[cmd]
 	if !ok {
@@ -74,6 +73,28 @@ func (e *env) run(args []string) error {
 }
 
 var commands = map[string]func(*env, []string) error{}
+
+// help prints the usage and where files are kept, without creating anything.
+func (e *env) help() error {
+	fmt.Fprint(e.stdout, usage)
+	dir, err := config.DataDir("", e.getenv)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(e.stdout, "\nFiles (change with --data-dir or $PLAYLOG_DATA_DIR):\n")
+	for _, f := range []struct{ name, what string }{
+		{config.DBFileName, "database"},
+		{config.TokenFileName, "Spotify login"},
+	} {
+		path := filepath.Join(dir, f.name)
+		state := "not created yet"
+		if _, err := os.Stat(path); err == nil {
+			state = "exists"
+		}
+		fmt.Fprintf(e.stdout, "  %-14s %s (%s)\n", f.what, path, state)
+	}
+	return nil
+}
 
 // newFlagSet returns a flag set that prints errors to stderr and doesn't exit.
 func (e *env) newFlagSet(name, summary string) *flag.FlagSet {

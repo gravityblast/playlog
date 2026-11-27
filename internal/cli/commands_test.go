@@ -88,6 +88,23 @@ func TestRunRejectsShortInterval(t *testing.T) {
 	}
 }
 
+func TestNoArgsShowsHelpAndFiles(t *testing.T) {
+	dir := loggedInDir(t)
+	e, out := testEnv(t, strings.NewReader(""), map[string]string{"PLAYLOG_DATA_DIR": dir}, "http://unused", http.DefaultClient)
+	if err := e.run(nil); err != nil {
+		t.Fatalf("no args: %v", err)
+	}
+	for _, want := range []string{
+		"Commands:",
+		filepath.Join(dir, "playlog.db") + " (not created yet)",
+		filepath.Join(dir, "token.json") + " (exists)",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("output missing %q:\n%s", want, out.String())
+		}
+	}
+}
+
 func TestSchemaAndUnknownCommand(t *testing.T) {
 	e, out := testEnv(t, strings.NewReader(""), nil, "http://unused", http.DefaultClient)
 	if err := e.run([]string{"schema"}); err != nil || !strings.Contains(out.String(), "CREATE VIEW IF NOT EXISTS plays_full") {

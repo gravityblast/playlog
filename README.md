@@ -98,8 +98,8 @@ playlog status
 ```
 
 ```
-Data directory: /home/you/.local/share/playlog
-Database:       /home/you/.local/share/playlog/playlog.db
+Data directory: /home/you/.playlog
+Database:       /home/you/.playlog/playlog.db
 Spotify:        logged in
 
 Plays:          1284 (612 tracks, 143 albums, 98 artists)
@@ -126,11 +126,14 @@ Recent plays:
 | `playlog schema` | Print the database schema with comments |
 | `playlog version` | Print the version |
 
-Every command accepts `--data-dir`. Default data directory, in order: `--data-dir`,
-`$PLAYLOG_DATA_DIR`, then `$XDG_DATA_HOME/playlog` or `~/.local/share/playlog` on Linux,
-`~/Library/Application Support/playlog` on macOS, `%LocalAppData%\playlog` on Windows.
+Run `playlog` with no arguments to see the commands and where your files are.
 
-It holds two files, both readable only by you:
+### Where files are kept
+
+Everything lives in **`~/.playlog`**. To use another directory, pass `--data-dir` to any command
+or set `$PLAYLOG_DATA_DIR`. If you have `$XDG_DATA_HOME` set, playlog uses `$XDG_DATA_HOME/playlog`.
+
+The directory holds two files, both readable only by you:
 
 - `playlog.db`: the SQLite database
 - `token.json`: your Spotify access and refresh tokens. Keep it private; it lets anyone read your
@@ -196,7 +199,7 @@ album and artist IDs are `local:<name>`. `playlog schema` prints the full SQL wi
 
 ### Example queries
 
-Open the database with `sqlite3 ~/.local/share/playlog/playlog.db`.
+Open the database with `sqlite3 ~/.playlog/playlog.db`.
 
 Top albums of a month:
 
