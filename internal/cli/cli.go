@@ -25,6 +25,7 @@ Commands:
   ignore    leave an artist, track, album or playlist out of my_plays
   ignored   list what is ignored
   unignore  stop ignoring something
+  guide     print the data guide: tables, example queries, limits (give it to an LLM)
   schema    print the database schema
   version   print the version
 
@@ -38,6 +39,7 @@ type env struct {
 	stderr  io.Writer
 	getenv  func(string) string
 	version string
+	readme  string
 	// newClient builds the Spotify client; tests point it at a fake server.
 	newClient func() *spotify.Client
 }
@@ -50,8 +52,8 @@ func (e *env) spotifyClient() *spotify.Client {
 }
 
 // Run parses args and runs the matching command.
-func Run(args []string, version string) error {
-	e := &env{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, getenv: os.Getenv, version: version}
+func Run(args []string, version, readme string) error {
+	e := &env{stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, getenv: os.Getenv, version: version, readme: readme}
 	return e.run(args)
 }
 
