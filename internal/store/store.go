@@ -7,6 +7,7 @@ import (
 	_ "embed"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -153,13 +154,13 @@ func upsertTrack(ctx context.Context, tx *sql.Tx, t Track) error {
 	}
 	a := t.Album
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO albums (album_id, name, album_type, release_date, release_date_precision, total_tracks, image_url, spotify_url)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT(album_id) DO UPDATE SET name=excluded.name, album_type=excluded.album_type,
+		`INSERT INTO albums (album_id, name, artist_names, album_type, release_date, release_date_precision, total_tracks, image_url, spotify_url)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(album_id) DO UPDATE SET name=excluded.name, artist_names=excluded.artist_names, album_type=excluded.album_type,
 		   release_date=excluded.release_date, release_date_precision=excluded.release_date_precision,
 		   total_tracks=excluded.total_tracks, image_url=coalesce(excluded.image_url, albums.image_url),
 		   spotify_url=coalesce(excluded.spotify_url, albums.spotify_url)`,
-		a.ID, a.Name, nullable(a.Type), nullable(a.ReleaseDate), nullable(a.Precision), nullableInt(a.TotalTracks),
+		a.ID, a.Name, joinNames(a.Artists), nullable(a.Type), nullable(a.ReleaseDate), nullable(a.Precision), nullableInt(a.TotalTracks),
 		nullable(a.ImageURL), nullable(a.URL)); err != nil {
 		return fmt.Errorf("saving album %s: %w", a.ID, err)
 	}
@@ -171,13 +172,13 @@ func upsertTrack(ctx context.Context, tx *sql.Tx, t Track) error {
 		}
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO tracks (track_id, name, album_id, duration_ms, explicit, disc_number, track_number, isrc, is_local, spotify_url)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT(track_id) DO UPDATE SET name=excluded.name, album_id=excluded.album_id,
+		`INSERT INTO tracks (track_id, name, artist_names, album_id, duration_ms, explicit, disc_number, track_number, isrc, is_local, spotify_url)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(track_id) DO UPDATE SET name=excluded.name, artist_names=excluded.artist_names, album_id=excluded.album_id,
 		   duration_ms=excluded.duration_ms, explicit=excluded.explicit, disc_number=excluded.disc_number,
 		   track_number=excluded.track_number, isrc=coalesce(excluded.isrc, tracks.isrc),
 		   is_local=excluded.is_local, spotify_url=coalesce(excluded.spotify_url, tracks.spotify_url)`,
-		t.ID, t.Name, a.ID, nullableInt(t.DurationMS), boolInt(t.Explicit), nullableInt(t.DiscNumber),
+		t.ID, t.Name, joinNames(t.Artists), a.ID, nullableInt(t.DurationMS), boolInt(t.Explicit), nullableInt(t.DiscNumber),
 		nullableInt(t.TrackNumber), nullable(t.ISRC), boolInt(t.IsLocal), nullable(t.URL)); err != nil {
 		return fmt.Errorf("saving track %s: %w", t.ID, err)
 	}
@@ -217,6 +218,14 @@ func (s *Store) RecordRun(ctx context.Context, r Run) error {
 		`INSERT INTO sync_runs (started_at, finished_at, fetched, new_plays, possible_gap, error) VALUES (?, ?, ?, ?, ?, ?)`,
 		FormatTime(r.StartedAt), FormatTime(r.FinishedAt), r.Fetched, r.NewPlays, boolInt(r.PossibleGap), errText)
 	return err
+}
+
+func joinNames(artists []Artist) string {
+	names := make([]string, len(artists))
+	for i, a := range artists {
+		names[i] = a.Name
+	}
+	return strings.Join(names, ", ")
 }
 
 func nullable(s string) any {

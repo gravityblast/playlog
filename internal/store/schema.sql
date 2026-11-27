@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS artists (
 CREATE TABLE IF NOT EXISTS albums (
   album_id               TEXT PRIMARY KEY,  -- Spotify album ID, or "local:<name>"
   name                   TEXT NOT NULL,
+  artist_names           TEXT NOT NULL,     -- credited artists joined with ", " (see album_artists for IDs)
   album_type             TEXT,              -- album | single | compilation
   release_date           TEXT,              -- 2018-10-12, 2018-10 or 2018 (see precision)
   release_date_precision TEXT,              -- day | month | year
@@ -32,6 +33,7 @@ CREATE TABLE IF NOT EXISTS album_artists (
 CREATE TABLE IF NOT EXISTS tracks (
   track_id     TEXT PRIMARY KEY,  -- Spotify track ID, or the spotify:local:... URI for local files
   name         TEXT NOT NULL,
+  artist_names TEXT NOT NULL,     -- credited artists joined with ", " (see track_artists for IDs)
   album_id     TEXT NOT NULL REFERENCES albums(album_id),
   duration_ms  INTEGER,           -- full length of the track, not how long it was listened to
   explicit     INTEGER,           -- 1 = explicit, 0 = not
@@ -76,13 +78,9 @@ CREATE VIEW IF NOT EXISTS plays_full AS
 SELECT
   p.played_at,
   t.name AS track,
-  (SELECT group_concat(ar.name, ', ' ORDER BY ta.position)
-     FROM track_artists ta JOIN artists ar ON ar.artist_id = ta.artist_id
-    WHERE ta.track_id = t.track_id) AS artists,
+  t.artist_names AS artists,
   al.name AS album,
-  (SELECT group_concat(ar.name, ', ' ORDER BY aa.position)
-     FROM album_artists aa JOIN artists ar ON ar.artist_id = aa.artist_id
-    WHERE aa.album_id = al.album_id) AS album_artists,
+  al.artist_names AS album_artists,
   al.album_type,
   al.release_date,
   t.duration_ms,
