@@ -25,7 +25,7 @@ Commands:
   ignore    leave an artist, track, album or playlist out of my_plays
   ignored   list what is ignored
   unignore  stop ignoring something
-  guide     print the data guide: tables, example queries, limits (give it to an LLM)
+  guide     print the README with your database path (give it to an LLM)
   schema    print the database schema
   version   print the version
 

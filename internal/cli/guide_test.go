@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestGuideUsesRealREADME(t *testing.T) {
+func TestGuidePrintsWholeREADME(t *testing.T) {
 	readme, err := os.ReadFile(filepath.Join("..", "..", "README.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -20,26 +20,23 @@ func TestGuideUsesRealREADME(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := out.String()
-	for _, want := range []string{
-		filepath.Join(dir, "playlog.db"),
-		"## The data",
-		"**`my_plays`**",
-		"### Example queries",
-		"## Limits",
-	} {
-		if !strings.Contains(got, want) {
-			t.Errorf("guide missing %q", want)
-		}
+	if !strings.Contains(got, "Database: "+filepath.Join(dir, "playlog.db")) {
+		t.Errorf("guide missing database path:\n%s", got[:300])
 	}
-	for _, notWant := range []string{"## Install", "## Build from source"} {
-		if strings.Contains(got, notWant) {
-			t.Errorf("guide should not include %q", notWant)
+	if !strings.HasSuffix(got, string(readme)) {
+		t.Error("guide should end with the full README")
+	}
+	// The header points at these sections; make sure they still exist.
+	for _, heading := range []string{"## The data", "## Commands", "playlog ignore"} {
+		if !strings.Contains(string(readme), heading) {
+			t.Errorf("README no longer contains %q, which the guide header refers to", heading)
 		}
 	}
 }
 
-func TestGuideMissingSection(t *testing.T) {
-	if _, err := guideSection("# nothing here"); err == nil {
-		t.Fatal("expected error")
+func TestGuideWithoutREADME(t *testing.T) {
+	e, _ := testEnv(t, strings.NewReader(""), nil, "http://unused", http.DefaultClient)
+	if err := e.run([]string{"guide"}); err == nil {
+		t.Fatal("expected error when the README is missing")
 	}
 }

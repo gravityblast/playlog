@@ -12,7 +12,7 @@ import (
 // Set at build time with -ldflags "-X main.version=...".
 var version = "dev"
 
-// The README holds the data reference that "playlog guide" prints.
+// "playlog guide" prints the README, so the docs always match the binary.
 //
 //go:embed README.md
 var readme string

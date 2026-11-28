@@ -128,7 +128,7 @@ Recent plays:
 | `playlog ignore <kind> <what>` | Leave an artist, track, album or playlist out of `my_plays` (`--name`) |
 | `playlog ignored` | List ignore rules and how many plays each hides |
 | `playlog unignore <kind> <what>` | Remove an ignore rule |
-| `playlog guide` | Print the data guide below, with your database path (hand it to an LLM) |
+| `playlog guide` | Print this README with your database path at the top (hand it to an LLM) |
 | `playlog schema` | Print the database schema with comments |
 | `playlog version` | Print the version |
 
@@ -168,8 +168,8 @@ The directory holds two files, both readable only by you:
 ## The data
 
 This section is written so you can hand it to an LLM and ask questions like *"what were my top 10
-albums in December?"*. `playlog guide` prints it, with the path to your database at the top, so an
-LLM with shell access only needs: *"Run `playlog guide`, then answer: …"*.
+albums in December?"*. `playlog guide` prints this whole README with the path to your database at the
+top, so an LLM with shell access only needs: *"Run `playlog guide`, then answer: …"*.
 
 ### Overview
 
