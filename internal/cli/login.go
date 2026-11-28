@@ -49,8 +49,11 @@ func (e *env) login(args []string) error {
 	if *clientID == "" {
 		return errors.New("no client ID: pass --client-id or set SPOTIFY_CLIENT_ID (see the README to create a Spotify app)")
 	}
-	if *redirect == "" {
+	redirectFromFlag := *redirect != ""
+	redirectFromEnv := false
+	if !redirectFromFlag {
 		*redirect = e.getenv("PLAYLOG_REDIRECT_URI")
+		redirectFromEnv = *redirect != ""
 	}
 	if *redirect == "" {
 		*redirect = DefaultRedirectURI
@@ -65,7 +68,19 @@ func (e *env) login(args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(e.stdout, `1. Open this link in any browser and approve access:
+	source := "default"
+	switch {
+	case redirectFromFlag:
+		source = "from --redirect-uri"
+	case redirectFromEnv:
+		source = "from $PLAYLOG_REDIRECT_URI"
+	}
+	fmt.Fprintf(e.stdout, `Redirect URI: %s (%s)
+This exact URI must be listed under Redirect URIs in your Spotify app's settings.
+If Spotify shows "INVALID_CLIENT: Invalid redirect URI", add it there, or run
+login again with --redirect-uri set to the URI your app already has.
+
+1. Open this link in any browser and approve access:
 
    %s
 
@@ -73,7 +88,7 @@ func (e *env) login(args []string) error {
    The page will not load. That's expected.
 
 3. Copy the full address from the browser bar and paste it here, then press Enter:
-> `, client.AuthURL(*clientID, *redirect, p), *redirect)
+> `, *redirect, source, client.AuthURL(*clientID, *redirect, p), *redirect)
 
 	sc := bufio.NewScanner(e.stdin)
 	sc.Buffer(make([]byte, 0, 64*1024), 64*1024)

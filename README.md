@@ -61,6 +61,10 @@ Run this on the machine where playlog will run, even over SSH:
 SPOTIFY_CLIENT_ID=your_client_id playlog login
 ```
 
+Your Spotify app must have the redirect URI playlog uses (`http://127.0.0.1:8080/callback` unless
+you pass `--redirect-uri` or set `$PLAYLOG_REDIRECT_URI`). playlog prints which one it's using; if
+Spotify says *"INVALID_CLIENT: Invalid redirect URI"*, the two don't match.
+
 playlog prints a link. Open it in a browser on any device and approve. The browser then tries to
 open `http://127.0.0.1:8080/callback?code=...` and shows an error page, which is expected: nothing
 listens there. Copy the full address from the browser bar, paste it into the terminal and press

@@ -101,6 +101,36 @@ func TestLoginPasteFlow(t *testing.T) {
 	}
 }
 
+func TestLoginShowsRedirectURIAndSource(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		vars map[string]string
+		want string
+	}{
+		{"default", nil, nil, "Redirect URI: " + DefaultRedirectURI + " (default)"},
+		{"env", nil, map[string]string{"PLAYLOG_REDIRECT_URI": "http://127.0.0.1:9/x"}, "Redirect URI: http://127.0.0.1:9/x (from $PLAYLOG_REDIRECT_URI)"},
+		{"flag", []string{"--redirect-uri", "http://127.0.0.1:7/y"}, map[string]string{"PLAYLOG_REDIRECT_URI": "http://127.0.0.1:9/x"}, "Redirect URI: http://127.0.0.1:7/y (from --redirect-uri)"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			vars := map[string]string{"SPOTIFY_CLIENT_ID": "cid"}
+			for k, v := range c.vars {
+				vars[k] = v
+			}
+			// Empty stdin: login prints its instructions, then fails with "no URL pasted".
+			e, out := testEnv(t, strings.NewReader(""), vars, "http://unused", http.DefaultClient)
+			args := append([]string{"login", "--data-dir", t.TempDir()}, c.args...)
+			if err := e.run(args); err == nil || !strings.Contains(err.Error(), "no URL pasted") {
+				t.Fatalf("err = %v", err)
+			}
+			if !strings.Contains(out.String(), c.want) || !strings.Contains(out.String(), "Invalid redirect URI") {
+				t.Fatalf("output missing %q or the hint:\n%s", c.want, out.String())
+			}
+		})
+	}
+}
+
 func TestLoginRequiresClientID(t *testing.T) {
 	e, _ := testEnv(t, strings.NewReader(""), nil, "http://unused", http.DefaultClient)
 	err := e.run([]string{"login", "--data-dir", t.TempDir()})
