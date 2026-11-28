@@ -1,6 +1,10 @@
 # systemd unit for running playlog all the time on a Linux server.
 #
-# 1. Replace YOUR_USER below (3 places) with the user that ran "playlog login".
+# Easiest: run "make service" from the repo; it fills in YOUR_USER and installs this.
+#
+# By hand:
+# 1. Replace YOUR_USER below with the user that ran "playlog login", and
+#    /home/YOUR_USER with that user's home directory (/root for root).
 # 2. sudo cp playlog.service /etc/systemd/system/
 # 3. sudo systemctl daemon-reload && sudo systemctl enable --now playlog
 # 4. Check: systemctl status playlog   /   journalctl -u playlog -f

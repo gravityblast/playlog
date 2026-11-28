@@ -73,16 +73,22 @@ revoke access.
 
 ## Keep it running
 
-**With systemd (recommended on a server).** Use the unit file in
-[`contrib/playlog.service`](contrib/playlog.service):
+**With systemd (recommended on a server).** From a clone of this repo, after `playlog login`:
 
 ```sh
-# edit YOUR_USER in the file (3 places) to the user that ran "playlog login", then:
-sudo cp contrib/playlog.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now playlog
-journalctl -u playlog -f   # watch it work
+make install    # build and copy the binary to /usr/local/bin
+make service    # install and start the systemd service, as your user
+make logs       # watch it work (Ctrl+C stops watching, not playlog)
 ```
+
+Run `make` as your normal user, not `sudo make`: it calls sudo itself where needed. Later,
+`make update` pulls, rebuilds and restarts; `make status` shows whether it's running;
+`make uninstall-service` removes the service and keeps your data.
+
+To do it by hand instead: copy [`contrib/playlog.service`](contrib/playlog.service) to
+`/etc/systemd/system/`, replace `YOUR_USER` with your username and `/home/YOUR_USER` with your
+home directory, then run `sudo systemctl daemon-reload && sudo systemctl enable --now playlog`.
+`journalctl -u playlog -f` follows the logs (`-u` means unit, systemd's word for a service).
 
 `playlog run` syncs immediately, then every 15 minutes (`--interval` changes it).
 
