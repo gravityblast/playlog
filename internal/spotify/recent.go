@@ -90,19 +90,7 @@ func (c *Client) RecentlyPlayed(ctx context.Context, accessToken string) ([]Play
 		return nil, err
 	}
 	if resp.StatusCode != http.StatusOK {
-		apiErr := &APIError{Status: resp.StatusCode}
-		var e struct {
-			Error struct {
-				Message string `json:"message"`
-			} `json:"error"`
-		}
-		if json.Unmarshal(body, &e) == nil {
-			apiErr.Message = e.Error.Message
-		}
-		if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
-			apiErr.RetryAfter = time.Duration(s) * time.Second
-		}
-		return nil, apiErr
+		return nil, decodeAPIError(resp, body)
 	}
 	var page struct {
 		Items []PlayHistoryJSON `json:"items"`
@@ -111,4 +99,21 @@ func (c *Client) RecentlyPlayed(ctx context.Context, accessToken string) ([]Play
 		return nil, fmt.Errorf("decoding recently played: %w", err)
 	}
 	return page.Items, nil
+}
+
+// decodeAPIError builds an APIError from a non-200 response.
+func decodeAPIError(resp *http.Response, body []byte) *APIError {
+	apiErr := &APIError{Status: resp.StatusCode}
+	var e struct {
+		Error struct {
+			Message string `json:"message"`
+		} `json:"error"`
+	}
+	if json.Unmarshal(body, &e) == nil {
+		apiErr.Message = e.Error.Message
+	}
+	if s, err := strconv.Atoi(resp.Header.Get("Retry-After")); err == nil {
+		apiErr.RetryAfter = time.Duration(s) * time.Second
+	}
+	return apiErr
 }

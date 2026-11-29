@@ -131,7 +131,7 @@ func convert(items []spotify.PlayHistoryJSON) ([]store.Play, error) {
 		if err != nil {
 			return nil, fmt.Errorf("bad played_at %q: %w", it.PlayedAt, err)
 		}
-		p := store.Play{PlayedAt: at, Track: convertTrack(it.Track)}
+		p := store.Play{PlayedAt: at, Track: ConvertTrack(it.Track)}
 		if it.Context != nil {
 			p.ContextType, p.ContextURI = it.Context.Type, it.Context.URI
 		}
@@ -141,7 +141,8 @@ func convert(items []spotify.PlayHistoryJSON) ([]store.Play, error) {
 	return plays, nil
 }
 
-func convertTrack(t spotify.TrackJSON) store.Track {
+// ConvertTrack maps a Web API track to the stored form (also used by the importer).
+func ConvertTrack(t spotify.TrackJSON) store.Track {
 	id := t.ID
 	if id == "" {
 		id = t.URI // local files have no ID

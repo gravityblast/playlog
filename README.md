@@ -10,6 +10,8 @@ run all the time on a small server.
 - **Private:** your data stays in a file on your machine. playlog only talks to Spotify.
 - **No open ports:** login works by pasting a URL back into the terminal.
 - **Read-only:** playlog asks Spotify only for permission to read what you played.
+- **Your whole history:** import Spotify's data export to fill in everything from before you
+  started, back to the day you opened your account.
 - **Skip other people's music:** ignore artists or playlists that family members play on your
   account, without deleting anything.
 - **Ready for questions:** the [data reference](#the-data) below explains every table, so you
@@ -22,6 +24,7 @@ run all the time on a small server.
 - [Log in](#log-in-once)
 - [Keep it running](#keep-it-running)
 - [Check it's working](#check-its-working)
+- [Import your full history](#import-your-full-history)
 - [The data](#the-data)
 - [Limits](#limits)
 - [Build from source](#build-from-source)
@@ -138,6 +141,7 @@ Recent plays:
 | `playlog ignore <kind> <what>` | Leave an artist, track, album or playlist out of `my_plays` (`--name`) |
 | `playlog ignored` | List ignore rules and how many plays each hides |
 | `playlog unignore <kind> <what>` | Remove an ignore rule |
+| `playlog import <zip or folder>` | Load your full history from a Spotify data export (`--dry-run`, `--min-seconds`) |
 | `playlog guide` | Print this README with your database path at the top (hand it to an LLM) |
 | `playlog schema` | Print the database schema with comments |
 | `playlog version` | Print the version |
@@ -163,6 +167,33 @@ where they're credited, including features.
 Ignored plays stay in the database; they're only left out of the [`my_plays`](#tables) view. Use
 `my_plays` for questions about your own listening. Songs played from search, radio or autoplay
 have no playlist, so a playlist rule can't catch them; ignore the artist instead.
+
+### Import your full history
+
+The live sync can only start from today. For everything before, ask Spotify for your data:
+**Spotify account → Privacy settings → Download your data → Extended streaming history**. It
+takes a few days to arrive as a zip. Then:
+
+```sh
+playlog import --dry-run ~/Downloads/my_spotify_data.zip   # see what it would do
+playlog import ~/Downloads/my_spotify_data.zip
+```
+
+You can pass the zip or the folder it unzips to. The import:
+
+- keeps only **songs played for 30 seconds or more**, the same plays the live sync sees, so the
+  whole history means the same thing (change it with `--min-seconds`). Podcasts are left out.
+- looks up each new track's album, artists and IDs on Spotify (50 per request; you need to be
+  logged in). A track Spotify no longer has is saved with the export's names, and its album and
+  artist get IDs starting with `export:`.
+- skips plays already in the database, including ones the live sync saved (same track within
+  90 seconds), so it's safe to run again with a newer export.
+- leaves `context_type`/`context_uri` empty: the export doesn't say what you played a song from.
+
+Imported plays use the export's time, to the second (`…:52.000Z`). Ignore rules apply to them
+like to any other play. If playlog runs on a server, either run the import there or stop the
+service, copy the database to your computer, import, and copy it back, so no plays are lost
+in between.
 
 ### Where files are kept
 
@@ -193,6 +224,9 @@ top, so an LLM with shell access only needs: *"Run `playlog guide`, then answer:
   if the machine's time zone is yours.
 - `played_at` is when Spotify recorded the play, which is about when the track **finished or was
   stopped**.
+- Plays can come from the live sync or from an [imported export](#import-your-full-history). Both
+  only contain plays of 30+ seconds. Imported ones have no `context_type` and their times end in
+  `.000Z`.
 
 ### Tables
 
@@ -326,9 +360,8 @@ These come from Spotify's API, not from playlog:
 - **Very short plays are missing.** Plays under about 30 seconds usually don't appear.
 - **No podcasts.** Only music tracks are returned.
 - **No device, shuffle or location information.**
-- **Only from when you start.** playlog can't fetch older history. Spotify's own data export
-  (Account → Privacy → *Extended streaming history*) has your full history, including listening time
-  and skips; you can import it into the same database yourself if you like.
+- **Only from when you start.** The API can't fetch older history; use
+  [`playlog import`](#import-your-full-history) with Spotify's data export for that.
 - **Private sessions** aren't recorded by Spotify, so playlog doesn't see them.
 
 ## Build from source
