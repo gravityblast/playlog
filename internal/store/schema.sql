@@ -107,15 +107,17 @@ CREATE TABLE IF NOT EXISTS ignored (
 -- plays_full without ignored plays. Use this for questions about the user's own listening.
 -- A play is hidden if its track or album is ignored, if any credited track or album artist
 -- is ignored, or if it was played from an ignored playlist.
-CREATE VIEW IF NOT EXISTS my_plays AS
+-- Recreated on every start so databases from older versions get the current definition.
+-- Each NOT IN list is computed once per query (not once per play), so this stays fast
+-- with a long history.
+DROP VIEW IF EXISTS my_plays;
+CREATE VIEW my_plays AS
 SELECT f.*
 FROM plays_full f
-WHERE NOT EXISTS (
-  SELECT 1 FROM ignored i
-  WHERE (i.kind = 'track' AND i.id = f.track_id)
-     OR (i.kind = 'album' AND i.id = f.album_id)
-     OR (i.kind = 'playlist' AND f.context_uri = 'spotify:playlist:' || i.id)
-     OR (i.kind = 'artist' AND (
-           i.id IN (SELECT artist_id FROM track_artists WHERE track_id = f.track_id)
-        OR i.id IN (SELECT artist_id FROM album_artists WHERE album_id = f.album_id)))
-);
+WHERE f.track_id NOT IN (SELECT id FROM ignored WHERE kind = 'track')
+  AND f.album_id NOT IN (SELECT id FROM ignored WHERE kind = 'album')
+  AND coalesce(f.context_uri, '') NOT IN (SELECT 'spotify:playlist:' || id FROM ignored WHERE kind = 'playlist')
+  AND f.track_id NOT IN (SELECT track_id FROM track_artists
+                         WHERE artist_id IN (SELECT id FROM ignored WHERE kind = 'artist'))
+  AND f.album_id NOT IN (SELECT album_id FROM album_artists
+                         WHERE artist_id IN (SELECT id FROM ignored WHERE kind = 'artist'));
